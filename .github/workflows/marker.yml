@@ -1,5 +1,6 @@
 name: Check synthetic marker
 on:
+  workflow_dispatch:
   push:
     branches: [verify-marker]
   pull_request:
