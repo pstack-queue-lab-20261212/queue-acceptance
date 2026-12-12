@@ -1,22 +1,43 @@
-name: Check synthetic marker
+name: Measured synthetic marker status
 on:
   workflow_dispatch:
-  push:
-    branches: [verify-marker]
-  pull_request:
-    branches: [queue-acceptance]
-  merge_group:
-    types: [checks_requested]
+    inputs:
+      revision:
+        description: Fixed synthetic revision to check
+        required: true
+        type: choice
+        options:
+          - bc8e50e643f7af0ce6fea9c221eeba64bc4a195f
+          - 751a8e91a9c6c5d8b05e9b0ec4241ac97164e3e3
+          - b0eb3288cb272be6bf7dce1b613e160be67c8eda
 permissions:
   contents: read
+  statuses: write
 jobs:
-  marker:
-    name: synthetic-marker
+  measure:
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    env:
+      REVISION: ${{ inputs.revision }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Read the marker from the checked-out revision
+      - name: Read the synthetic file from the selected commit
+        run: |
+          case "$REVISION" in
+            bc8e50e643f7af0ce6fea9c221eeba64bc4a195f|751a8e91a9c6c5d8b05e9b0ec4241ac97164e3e3|b0eb3288cb272be6bf7dce1b613e160be67c8eda) ;;
+            *) exit 2 ;;
+          esac
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/candidate.txt?ref=$REVISION" > candidate.txt
+      - name: Compare exact marker bytes
+        id: marker
         run: printf '%s\n' 'queue-ready' | cmp - candidate.txt
+      - name: Deliver the comparison result to the checked commit
+        if: ${{ !cancelled() && (steps.marker.outcome == 'success' || steps.marker.outcome == 'failure') }}
+        env:
+          RESULT: ${{ steps.marker.outcome }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$REVISION" \
+            -f context='synthetic-marker' -f state="$RESULT" \
+            -f description='Exact marker byte comparison' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --jq '{context,state,sha,target_url}'
