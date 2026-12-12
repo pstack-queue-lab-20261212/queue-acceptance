@@ -1,5 +1,7 @@
 name: Check synthetic marker
 on:
+  push:
+    branches: [verify-marker]
   pull_request:
     branches: [queue-acceptance]
   merge_group:
