@@ -1,0 +1,19 @@
+name: Check synthetic marker
+on:
+  pull_request:
+    branches: [queue-acceptance]
+  merge_group:
+    types: [checks_requested]
+permissions:
+  contents: read
+jobs:
+  marker:
+    name: synthetic-marker
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read the marker from the checked-out revision
+        run: printf '%s\n' 'queue-ready' | cmp - candidate.txt
